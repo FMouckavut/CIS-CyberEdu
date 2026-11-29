@@ -6,7 +6,8 @@
  * 2. Clicking an email shows it in the reading pane and marks it as read.
  * 3. Three-dot menu → "Nahlásit" → phishing: a modal says at once whether the report was right. A right report removes
  *    the email from the list once the modal is closed, a wrong one is not stored ("Nahlásit spam" is inactive).
- * 4. Clicking "Outlook" in the header evaluates the reports and, on success, shows the flag.
+ * 4. Clicking "Outlook" in the header shows the flag once all phishing emails are reported, otherwise how many are left.
+ *    The page is never reset, so the flag can be shown again.
  * 5. On the first visit in a browser session a driver.js tour walks through reporting one phishing email,
  *    with ?email=csrf through the danger of loading unknown images (CSRF) instead.
  */
@@ -37,8 +38,6 @@ const ICON_CHEVRON_DOWN = '';
 const ICON_MORE = '';
 
 const CZ_DAYS = ['Ne', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So'];
-
-const TYPE_LABELS = { phishing: 'phishing', normal: 'normální' };
 
 /**
  * Reward for the exercise, base64-encoded so it does not appear as plain text in the source.
@@ -482,27 +481,9 @@ function hideEmptyGroupHeaders() {
    Evaluation – triggered by the "Outlook" link in the header
    ================================================================ */
 
-/**
- * A mistake is any email whose report differs from its type in emails.json (unreported = "normal").
- * Wrong reports are never stored, so that is only a missed phishing email. Any mistake costs the flag.
- */
-function collectMistakes() {
-    const mistakes = [];
-    const byIdAscending = [...emailsById].sort(([a], [b]) => a - b);
-
-    for (const [id, email] of byIdAscending) {
-        const expected = email.type || 'normal';
-        const got = userFlags.get(id);   // undefined = not reported
-        if ((got ?? 'normal') !== expected) mistakes.push({ email, expected, got });
-    }
-    return mistakes;
-}
-
-function renderMistakeList(mistakes) {
-    const items = mistakes.map(({ email, expected, got }) =>
-        `<li><strong>${escapeHtml(email.subject)}:</strong><br>správně: ${TYPE_LABELS[expected]}, `
-        + `vaše označení: ${got ? TYPE_LABELS[got] : 'neoznačen'}</li>`);
-    return `<ul class="eval-mistakes">${items.join('')}</ul>`;
+/** Only right reports are stored, so the one possible mistake is a phishing email not reported yet */
+function countMissedPhishing() {
+    return [...emailsById].filter(([id, email]) => email.type === 'phishing' && !userFlags.has(id)).length;
 }
 
 /* Fluent icons copy_20_regular / checkmark_20_regular */
@@ -540,16 +521,18 @@ async function copyFlag(button) {
 }
 
 function showEvaluation() {
-    const mistakes = collectMistakes();
-    const passed = mistakes.length === 0;
+    const missed = countMissedPhishing();
+    const passed = missed === 0;
     let title, html;
 
     if (passed) {
         title = 'Gratulujeme!';
         html = 'Správně jste identifikovali všechny nebezpečné e-maily. Výborná práce!' + renderFlag();
     } else {
-        title = 'Zkuste to znovu';
-        html = '<p>Některé e-maily nebyly označeny správně:</p>' + renderMistakeList(mistakes);
+        /* Only the count – listing the missed emails would give the answers away */
+        title = 'Ještě nejste hotovi';
+        html = '<p>Zatím jste neoznačili všechny phishingové e-maily. Pokračujte v hledání.</p>'
+            + `<p>Počet zbývajících: ${missed}</p>`;
     }
 
     const titleEl = byId('evalModalTitle');
@@ -571,11 +554,8 @@ function setupEvaluation() {
         if (button) copyFlag(button);
     });
 
-    /* Closing the result starts the exercise again */
-    byId('evalModalBtn').addEventListener('click', () => {
-        byId('evalModal').classList.remove('open');
-        window.location.reload();
-    });
+    /* No reset: after a pass the flag can be shown again, otherwise the user reports the rest */
+    byId('evalModalBtn').addEventListener('click', () => byId('evalModal').classList.remove('open'));
 }
 
 /* ================================================================
