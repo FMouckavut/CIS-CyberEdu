@@ -1860,6 +1860,20 @@ body {
     line-height: var(--headerHeight);
 }
 
+/* Set by script.js once all phishing emails are reported. The link is as tall as the header, so an outline
+   would be clipped at the top and bottom – a frame inset from the header edges is drawn instead. */
+.brand-link.eval-ready {
+    position: relative;
+}
+
+.brand-link.eval-ready::after {
+    content: '';
+    position: absolute;
+    inset: 10px -10px;
+    border: 3px solid var(--danger);
+    pointer-events: none;
+}
+
 .search-box {
     display: flex;
     align-items: center;

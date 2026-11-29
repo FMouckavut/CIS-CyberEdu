@@ -467,6 +467,9 @@ function reportSelectedEmail(type) {
 
     showReadingPane(false);
     hideEmptyGroupHeaders();
+
+    /* All phishing reported: point the user to "Outlook", which shows the flag */
+    if (countMissedPhishing() === 0) byId('outlookEvalBtn').classList.add('eval-ready');
 }
 
 function hideEmptyGroupHeaders() {
